@@ -9,6 +9,7 @@ test_files/
 .*
 profile_output.txt
 _*.py
+_*.c++
 
 # Byte-compiled / optimized / DLL files
 __pycache__/
