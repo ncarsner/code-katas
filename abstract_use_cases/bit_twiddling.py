@@ -22,7 +22,8 @@ def bitmask_n_bits_slow(n):
 
 
 def bitmask_slice_step(n):
-    return "ab"[:: (1 << n) - 1]  # fast way to get a slice of n bits
+    # step = n-bit mask: n=1 -> step 1 -> 'ab'; n>=2 -> step>=3 -> 'a'; n=0 -> ValueError (step 0)
+    return "ab"[:: (1 << n) - 1]
 
 
 def eight_way_choice_from_n_bits(n):
@@ -31,9 +32,9 @@ def eight_way_choice_from_n_bits(n):
 
 
 def two_char_state_from_n_bits(n):
-    return "abcd"[
-        (n & 1) * 1 + ((n < 1) & 1) * 2
-    ]  # fast way to get a two-character state based on n bits
+    # 2 flags -> 1 of 4 chars: bit0 = odd, bit1 = n < 1
+    # even>0 -> 'a', odd>0 -> 'b', 0 -> 'c', negative odd -> 'd'
+    return "abcd"[(n & 1) + (n < 1) * 2]
 
 
 def two_bit_class_from_stepped_slice(n):
@@ -47,13 +48,14 @@ COLD, HOT = (40, 90, 255), (255, 40, 40)  # blue -> red
 
 
 def cold_hot(value, lo, hi):
-    """Lerp RGB cold->hot; value in [lo, hi]."""
-    t = 0.0 if hi == lo else (value - lo) / (hi - lo)
+    """Lerp RGB cold->hot; value clamped to [lo, hi]."""
+    t = 0.0 if hi <= lo else (value - lo) / (hi - lo)
+    t = min(max(t, 0.0), 1.0)  # out-of-range (e.g. negative) -> end color, not invalid RGB
     return tuple(round(c + (h - c) * t) for c, h in zip(COLD, HOT))
 
 
 def format_cell(value, hi):
-    """0 -> '-', 1 -> '+', 2..hi -> colored number (ANSI via Rich)."""
+    """0 -> '-', 1 -> '+', else colored number (ANSI via Rich); negatives get cold color."""
     if value == 0:
         return "-"
     if value == 1:
@@ -72,14 +74,15 @@ def bit_arrays(nums=range(1, 10), console=None):
     for symbol, func in OPS.items():
         grid = [[func(a, b) for b in nums] for a in nums]
         results[symbol] = grid
-        hi = max(max(row) for row in grid)
+        hi = max((v for row in grid for v in row), default=0)
 
         table = PrettyTable([symbol, *map(str, nums)])
         table.align = "r"
         for a, row in zip(nums, grid):
             table.add_row([a, *(format_cell(v, hi) for v in row)])
 
-        console.print(f"\n[bold]Operator: {symbol}[/]  (2=cold -> {hi}=hot)", highlight=False)
+        legend = f"  (2=cold -> {hi}=hot)" if hi > 2 else ""
+        console.print(f"\n[bold]Operator: {symbol}[/]{legend}", highlight=False)
         console.print(Text.from_ansi(table.get_string()))
 
     return results
@@ -89,7 +92,7 @@ if __name__ == "__main__":
     # Example usage of bitmask_n_bits
     n = random.randint(1, 10)  # Randomly choose a number of bits between 1 and 10
     mask = bitmask_n_bits(n)
-    print(f"Bitmask for {n} bits: {bin(mask)}")  # Output: 0b11111
+    print(f"Bitmask for {n} bits: {bin(mask)}")  # Output: n ones, e.g. n=5 -> 0b11111
 
     # Generate a random integer and apply the bitmask
     random_int = random.randint(0, 100)
@@ -98,13 +101,13 @@ if __name__ == "__main__":
 
     # Example usage of bitmask_n_bits_slow
     slow_mask = bitmask_n_bits_slow(n)
-    print(f"Slow bitmask for {n} bits: {bin(slow_mask)}")  # Output: 0b11111
+    print(f"Slow bitmask for {n} bits: {bin(slow_mask)}")  # Output: same as above
 
     # Example usage of bitmask_slice_step
     slice_result = bitmask_slice_step(n)
     print(
         f"Slice result for {n} bits: {slice_result}"
-    )  # Output: 'a' or 'ab' depending on n
+    )  # Output: 'ab' if n == 1, else 'a'
 
     # Example usage of eight_way_choice_from_n_bits
     choice = eight_way_choice_from_n_bits(n)
@@ -115,13 +118,13 @@ if __name__ == "__main__":
     # Example usage of two_char_state_from_n_bits
     state = two_char_state_from_n_bits(n)
     print(
-        f"Two-character state from {n} bits: {state}"
-    )  # Output: a character from 'a', 'b', 'c', or 'd' based on n
+        f"Four-way state from {n} bits: {state}"
+    )  # Output: 'a' (even) or 'b' (odd) for n in 1..10; 'c'/'d' need n < 1
 
     # Example usage of two_bit_class_from_stepped_slice
     bit_class = two_bit_class_from_stepped_slice(n)
     print(
         f"Two-bit class from stepped slice for {n} bits: {bit_class}"
-    )  # Output: a character from '0', '1', '2', or '3 based on n
+    )  # Output: '0'-'3', same as str(n & 3)
 
     bit_arrays()
