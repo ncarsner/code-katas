@@ -7,6 +7,7 @@ treatment_dates.py
 test_files/
 *.dat
 .*
+!.python-version
 profile_output.txt
 _*.py
 _*.c++
